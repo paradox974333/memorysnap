@@ -1,0 +1,102 @@
+@import url("https://fonts.googleapis.com/css2?family=Public+Sans:ital,wght@0,100..900;1,100..900&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap");
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  background-color: #fffbff;
+  color: #1d1b20;
+  min-height: max(884px, 100dvh);
+  background-image: radial-gradient(#e7e0ec 1px, transparent 1px);
+  background-size: 20px 20px;
+  font-family: "Public Sans", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.scrapbook-tape {
+  position: absolute;
+  width: 80px;
+  height: 24px;
+  background-color: rgba(236, 91, 19, 0.4);
+  transform: rotate(-15deg);
+  z-index: 10;
+  backdrop-filter: blur(2px);
+}
+
+.scrapbook-tape.tape-alt {
+  background-color: rgba(86, 245, 248, 0.4);
+  transform: rotate(10deg);
+}
+
+.scrapbook-tape.tape-tertiary {
+  background-color: rgba(182, 113, 255, 0.4);
+  transform: rotate(5deg);
+}
+
+.washi-tape-edge {
+  clip-path: polygon(0% 0%, 100% 5%, 98% 100%, 2% 95%);
+}
+
+.material-symbols-outlined {
+  font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 24;
+}
+.fill-icon {
+  font-variation-settings: "FILL" 1;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #f3edf7;
+}
+::-webkit-scrollbar-thumb {
+  background: #c9c5d0;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #79747e;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.shadow-scrapbook-primary {
+  box-shadow: 6px 6px 0px 0px rgba(236, 91, 19, 1);
+}
+.shadow-scrapbook-secondary {
+  box-shadow: 6px 6px 0px 0px rgba(0, 105, 107, 1);
+}
+.shadow-scrapbook-tertiary {
+  box-shadow: 6px 6px 0px 0px rgba(132, 34, 220, 1);
+}
+
+.hover\:shadow-scrapbook-primary-lg:hover {
+  box-shadow: 8px 8px 0px 0px rgba(236, 91, 19, 1);
+  transform: translateY(-2px) rotate(-1deg);
+}
+.hover\:shadow-scrapbook-secondary-lg:hover {
+  box-shadow: 8px 8px 0px 0px rgba(0, 105, 107, 1);
+  transform: translateY(-2px) rotate(1deg);
+}
+.hover\:shadow-scrapbook-tertiary-lg:hover {
+  box-shadow: 8px 8px 0px 0px rgba(132, 34, 220, 1);
+  transform: translateY(-2px) rotate(-1deg);
+}
+
+.btn-press:active {
+  box-shadow: 0px 0px 0px 0px transparent !important;
+  transform: translate(4px, 4px) !important;
+}
+
+@media (min-width: 768px) {
+  .has-sidebar main {
+    padding-left: calc(16rem + 24px);
+  }
+}

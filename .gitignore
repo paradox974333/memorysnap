@@ -1,0 +1,9 @@
+node_modules
+.next
+out
+*.log
+.env*.local
+.vercel
+data/*.db*
+public/uploads/*
+!public/uploads/.gitkeep

@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { put } from "@vercel/blob";
+import fs from "fs/promises";
+import path from "path";
 import crypto from "crypto";
 import { requireUser } from "@/lib/auth";
 
@@ -16,13 +18,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  if (!process.env.BLOB_READ_WRITE_TOKEN) {
-    return NextResponse.json(
-      { error: "BLOB_READ_WRITE_TOKEN not configured on server" },
-      { status: 500 }
-    );
-  }
-
   const form = await req.formData();
   const file = form.get("file");
   if (!(file instanceof File)) {
@@ -37,13 +32,22 @@ export async function POST(req: Request) {
 
   const ext =
     file.name.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
-  const key = `uploads/${Date.now()}-${crypto.randomBytes(8).toString("hex")}.${ext}`;
+  const filename = `${Date.now()}-${crypto.randomBytes(8).toString("hex")}.${ext}`;
 
-  const blob = await put(key, file, {
-    access: "public",
-    contentType: file.type,
-    addRandomSuffix: false,
-  });
+  // Hybrid: if BLOB_READ_WRITE_TOKEN is set (Vercel), use Vercel Blob.
+  // Otherwise (Docker / VM self-host), write to local disk under public/uploads.
+  if (process.env.BLOB_READ_WRITE_TOKEN) {
+    const blob = await put(`uploads/${filename}`, file, {
+      access: "public",
+      contentType: file.type,
+      addRandomSuffix: false,
+    });
+    return NextResponse.json({ url: blob.url });
+  }
 
-  return NextResponse.json({ url: blob.url });
+  const uploadDir = path.join(process.cwd(), "public", "uploads");
+  await fs.mkdir(uploadDir, { recursive: true });
+  const bytes = Buffer.from(await file.arrayBuffer());
+  await fs.writeFile(path.join(uploadDir, filename), bytes);
+  return NextResponse.json({ url: `/uploads/${filename}` });
 }

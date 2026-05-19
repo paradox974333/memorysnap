@@ -1,0 +1,69 @@
+# MemorySnap — single-command self-host on any VM with Docker
+#
+# Quick start (HTTP only, port 3000):
+#   1. Copy .env.example to .env and edit AUTH_SECRET + POSTGRES_PASSWORD
+#   2. docker compose up -d
+#   3. Open http://<your-vm-ip>:3000
+#
+# With HTTPS (needed for PWA install on phones):
+#   1. Point your domain (DNS A record) at the VM
+#   2. Set DOMAIN=memorysnap.example.com in .env
+#   3. docker compose --profile https up -d
+#   Caddy will auto-fetch a Let's Encrypt cert in ~30 seconds.
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: memorysnap
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: memorysnap
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U memorysnap -d memorysnap"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://memorysnap:${POSTGRES_PASSWORD}@db:5432/memorysnap?sslmode=disable
+      AUTH_SECRET: ${AUTH_SECRET:?set AUTH_SECRET in .env}
+      # If set, uploads go to Vercel Blob; otherwise they go to the mounted volume.
+      BLOB_READ_WRITE_TOKEN: ${BLOB_READ_WRITE_TOKEN:-}
+      NODE_ENV: production
+    volumes:
+      - uploads:/app/public/uploads
+    ports:
+      - "3000:3000"
+
+  # Optional: enable with `docker compose --profile https up -d`
+  # Requires DOMAIN env var and DNS pointed at the VM.
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    profiles: ["https"]
+    depends_on:
+      - app
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  pgdata:
+  uploads:
+  caddy_data:
+  caddy_config:

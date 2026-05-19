@@ -1,89 +1,87 @@
 # MemorySnap
 
-Full-stack Next.js app — same scrapbook UI as the prototype, with photo uploads, auth, albums, circles, PIN-locked vault, and PWA install (Add to Home Screen on iOS + Android).
+Full-stack Next.js app — scrapbook UI with photo uploads, auth, albums, circles, PIN-locked vault, and PWA install (Add to Home Screen on iOS + Android).
 
 ## Tech
 
 - Next.js 15.5 App Router + React 19 + TypeScript
 - Tailwind CSS (Material 3 theme)
-- **Neon Postgres** (via `@neondatabase/serverless`) — managed DB
-- **Vercel Blob** (via `@vercel/blob`) — photo storage
+- **Postgres** (via `@neondatabase/serverless` — works against any Postgres incl. Neon)
+- **Hybrid file storage** — Vercel Blob if `BLOB_READ_WRITE_TOKEN` is set, else local disk
 - JWT cookie sessions (`jose`) + bcrypt password hashing
 - PWA: web manifest, generated icons, service worker
 
-## Deploy to Vercel — step by step
+## Deploy — pick one
 
-You need accounts on **Vercel** (free) and **GitHub** (free). Total time: ~10 minutes.
+### A. Self-host on your own VM with Docker (recommended for you)
 
-### 1. Push code to GitHub
+Prereqs on the VM: Docker + Docker Compose.
+
 ```bash
-cd memorysnap
-git init
-git add .
-git commit -m "MemorySnap initial commit"
-# create a new private repo on github.com, then:
-git remote add origin https://github.com/YOUR_USERNAME/memorysnap.git
-git branch -M main
-git push -u origin main
+# On your VM
+git clone <your-repo-url> memorysnap && cd memorysnap
+cp .env.example .env
+# Edit .env: set AUTH_SECRET (random string) and POSTGRES_PASSWORD (anything strong)
+docker compose up -d --build
 ```
 
-### 2. Import the project on Vercel
-1. Go to https://vercel.com/new
-2. Click **Import** next to your `memorysnap` repo
-3. Leave all defaults. Don't deploy yet — click **"Environment Variables"** first
+That's it. App is on **port 3000**.
 
-### 3. Provision the database (Neon)
-1. In the Vercel dashboard → your project → **Storage** tab → **Create Database** → **Neon Postgres** → **Continue** → **Create**
-2. Vercel automatically adds `DATABASE_URL` to your project's env vars. ✅
+- Open in browser: `http://<your-vm-public-ip>:3000`
+- Make sure the VM's firewall / security group allows inbound TCP 3000.
+- Photos are saved in a Docker volume named `uploads` (survives restarts).
+- DB is in a Docker volume named `pgdata` (survives restarts).
 
-### 4. Provision blob storage
-1. Same **Storage** tab → **Create** → **Blob** → **Continue** → **Create**
-2. Vercel automatically adds `BLOB_READ_WRITE_TOKEN` to your project's env vars. ✅
+**Logs / restart:**
+```bash
+docker compose logs -f app   # live logs
+docker compose restart app   # restart after env change
+docker compose down          # stop everything (volumes persist)
+docker compose pull && docker compose up -d --build   # update + redeploy
+```
 
-### 5. Add your auth secret
-1. Generate one locally: `openssl rand -hex 32` (or any long random string)
-2. Vercel → Project → **Settings** → **Environment Variables** → add:
-   - Name: `AUTH_SECRET`
-   - Value: the string from above
-3. Apply to: **Production**, **Preview**, **Development** (all three)
+### B. Self-host + HTTPS (needed for "Install App" / "Add to Home Screen")
 
-### 6. Deploy
-1. Go to **Deployments** tab → **Redeploy** (or just push a new commit)
-2. Wait ~1 minute. Click the deployment URL when it's ready.
-3. Open the URL on your phone → tap browser menu → **Add to Home Screen** / **Install App** → done.
+PWA install only works over HTTPS. Easiest way: free Let's Encrypt cert via Caddy.
 
-### 7. Share with friends
-Send the production URL (something like `https://memorysnap.vercel.app` or `https://memorysnap-yourname.vercel.app`). They can register their own accounts and add it to their home screen too.
+1. Point a domain's DNS A record at your VM's public IP (e.g. `memorysnap.example.com → 1.2.3.4`)
+2. In `.env`, set: `DOMAIN=memorysnap.example.com`
+3. Open ports 80 + 443 in the VM firewall
+4. Start with the `https` profile:
+   ```bash
+   docker compose --profile https up -d --build
+   ```
+5. Wait ~30 seconds — Caddy auto-fetches the TLS cert. Open `https://your-domain` and "Add to Home Screen" works.
+
+### C. Deploy to Vercel (no VM needed, free tier)
+
+Same code, just different env vars. See README in repo history for the click-by-click Vercel guide.
+
+Summary:
+1. Push to GitHub → import on vercel.com → Deploy
+2. In Vercel **Storage** tab → Create Database (Neon Postgres) → Create Blob — both auto-fill their env vars
+3. Add `AUTH_SECRET` env var
+4. Redeploy
 
 ## What works in production
 
 - Register / login / sign out (JWT cookie session)
-- Upload photos (10 MB cap, JPEG/PNG/WebP/GIF) → stored in Vercel Blob, CDN-served
-- Feed: your memories + memories from any circle you're a member of
-- Albums: create with optional cover photo, item counts
-- Circles: create with optional cover + description, member/memory counts
+- Upload photos (10 MB cap, JPEG/PNG/WebP/GIF)
+- Feed: your memories + memories from circles you're a member of
+- Albums: create with optional cover, item counts
+- Circles: create with cover + description, member/memory counts
 - Vault: set 4-8 digit PIN, unlock with PIN, store private memories (excluded from feed)
-- PWA: installs as an app on iOS Safari ("Add to Home Screen") and Android Chrome ("Install app")
+- PWA install on iOS Safari ("Add to Home Screen") and Android Chrome ("Install app")
 
-## Free tier limits (Vercel + Neon + Blob)
-
-- Neon Postgres: 0.5 GB storage, plenty for thousands of memories
-- Vercel Blob: 1 GB storage, 10 GB bandwidth/month
-- Vercel hosting: 100 GB bandwidth/month
-- All free, no credit card required
-
-## Local development
+## Local dev
 
 ```bash
-cd memorysnap
 npm install
+# Start a local Postgres (or use Docker: `docker compose up -d db`)
 cp .env.example .env.local
-# Fill in DATABASE_URL + BLOB_READ_WRITE_TOKEN from Vercel (Storage → ... → .env.local)
-# Set AUTH_SECRET to any string
-npm run dev    # http://localhost:3000
+# Set AUTH_SECRET and DATABASE_URL=postgres://memorysnap:<pwd>@localhost:5432/memorysnap?sslmode=disable
+npm run dev   # http://localhost:3000
 ```
-
-You'll connect to the same Neon/Blob backing services in dev — there's no separate local DB.
 
 ## Layout
 
@@ -101,12 +99,15 @@ app/
     albums              GET, POST
     circles             GET, POST
     vault               POST set-pin, PUT verify
-    upload              POST -> Vercel Blob
+    upload              POST (Vercel Blob if token else local disk)
   manifest.ts          -> PWA manifest
   icon.tsx             -> auto-generated 512x512 app icon
   apple-icon.tsx       -> auto-generated 180x180 iOS icon
 components/             -> UI building blocks
-lib/db.ts              -> Neon Postgres schema + types
+lib/db.ts              -> Postgres schema + types
 lib/auth.ts            -> JWT + bcrypt helpers
 public/sw.js           -> service worker
+Dockerfile             -> multi-stage build, ~150 MB image
+docker-compose.yml     -> app + Postgres + optional Caddy
+Caddyfile              -> auto-HTTPS reverse proxy
 ```

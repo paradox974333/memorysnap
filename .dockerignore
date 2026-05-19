@@ -1,0 +1,14 @@
+.git
+.gitignore
+.next
+.vercel
+node_modules
+npm-debug.log*
+.env*.local
+data
+public/uploads/*
+!public/uploads/.gitkeep
+README.md
+Dockerfile
+docker-compose.yml
+.dockerignore

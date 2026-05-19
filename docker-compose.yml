@@ -42,7 +42,7 @@ services:
     volumes:
       - uploads:/app/public/uploads
     ports:
-      - "3000:3000"
+      - "8847:3000"
 
   # Optional: enable with `docker compose --profile https up -d`
   # Requires DOMAIN env var and DNS pointed at the VM.
